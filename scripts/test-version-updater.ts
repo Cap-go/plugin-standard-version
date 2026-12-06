@@ -17,6 +17,7 @@ const cases: Array<[string, string, string]> = [
   ['swift trailing comment', '    private let pluginVersion: String = "1.0.0" // keep in sync', '    private let pluginVersion: String = "2.0.0" // keep in sync'],
   ['kotlin trailing comment', '    private val pluginVersion = "1.0.0" /* release */', '    private val pluginVersion = "2.0.0" /* release */'],
   ['java trailing comment', '    private final String pluginVersion = "1.0.0"; // release', '    private final String pluginVersion = "2.0.0"; // release'],
+  ['kotlin comment then end', '    private val pluginVersion = "1.0.0" /* a */ // b', '    private val pluginVersion = "2.0.0" /* a */ // b'],
   ['swift next line comment', '    private let pluginVersion = "1.0.0"\n    // next', '    private let pluginVersion = "2.0.0"\n    // next'],
   ['crlf', '    private let pluginVersion = "1.0.0"\r\n    }', '    private let pluginVersion = "2.0.0"\r\n    }'],
   ['kotlin block fun', '    fun getPluginVersion(): String {\n        return "1.0.0"\n    }', '    fun getPluginVersion(): String {\n        return "2.0.0"\n    }'],
@@ -49,6 +50,8 @@ for (const untouched of [
   '    public String getPluginVersion() {\n        return "1."\n            + BuildConfig.VERSION_NAME;\n    }',
   '    private let pluginVersion = "1."\n        + suffix',
   '    private val pluginVersion = "1.0.0"\n        .trim()',
+  '    private val pluginVersion = "1." /* prefix */ + BuildConfig.VERSION_NAME',
+  '    private let pluginVersion = "1." // prefix\n        + suffix',
   // eslint-disable-next-line no-template-curly-in-string -- Kotlin source, not a JS template
   '    private val pluginVersion = "${BuildConfig.VERSION_NAME}"',
   '    private const val PLUGIN_VERSION = "v$VERSION"',

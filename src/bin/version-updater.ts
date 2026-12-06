@@ -7,9 +7,10 @@ const NAME = '(?:pluginVersion|PLUGIN_VERSION)'
 
 // Java: the statement must end right after the literal (a trailing comment may follow the `;`).
 const END_JAVA = '(?=\\s*;)'
-// Swift and Kotlin: the literal ends the expression when it is followed by `;`, `}`, a comment, or the end
-// of the line, and the next line does not continue the expression with an operator (`+ x`, `.trim()`).
-const END_LINE = '(?=[ \\t]*(?:[;}]|//|/\\*|\\r?\\n(?![ \\t]*(?:[-+*%&|^.?:<>=]|/(?![/*])))|$))'
+// Swift and Kotlin: inline `/* */` comments are skipped, then the literal must end the expression: `;`, `}`,
+// a `//` comment or the end of the line, and the next line must not continue it with an operator (`+ x`, `.trim()`).
+const CONTINUES = '[ \\t]*(?:[-+*%&|^.?:<>=]|/(?![/*]))'
+const END_LINE = `(?=(?:[ \\t]|/\\*[^\\n]*?\\*/)*(?:[;}]|(?://[^\\n]*)?(?:\\r?\\n(?!${CONTINUES})|$)))`
 
 const OPEN = '"(?!"")'
 // Escape sequences belong to the literal, so an escaped quote never ends it early. A literal with
