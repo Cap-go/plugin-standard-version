@@ -49,6 +49,12 @@ for (const untouched of [
   '    public String getPluginVersion() {\n        return "1."\n            + BuildConfig.VERSION_NAME;\n    }',
   '    private let pluginVersion = "1."\n        + suffix',
   '    private val pluginVersion = "1.0.0"\n        .trim()',
+  // eslint-disable-next-line no-template-curly-in-string -- Kotlin source, not a JS template
+  '    private val pluginVersion = "${BuildConfig.VERSION_NAME}"',
+  '    private const val PLUGIN_VERSION = "v$VERSION"',
+  // eslint-disable-next-line no-template-curly-in-string -- Kotlin source, not a JS template
+  '    fun getPluginVersion(): String = "${BuildConfig.VERSION_NAME}"',
+  '    private let pluginVersion = "\\(Bundle.main.version)"',
 ]) {
   assert.equal(hasVersionDeclaration(untouched), false, `matched: ${untouched}`)
   assert.equal(writeVersion(untouched, '2.0.0'), untouched)
