@@ -12,7 +12,8 @@ const END_JAVA = '(?=\\s*;)'
 const END_LINE = '(?=[ \\t]*(?:[;}]|//|/\\*|\\r?\\n(?![ \\t]*(?:[-+*%&|^.?:<>=]|/(?![/*])))|$))'
 
 const OPEN = '"(?!"")'
-const VALUE = '([^"]*)'
+// Escape sequences belong to the literal, so an escaped quote never ends it early.
+const VALUE = '((?:\\\\.|[^"\\\\])*)'
 
 export const VERSION_PATTERNS: RegExp[] = [
   // Swift constant: private let pluginVersion: String = "1.2.3", static let PLUGIN_VERSION = "1.2.3"

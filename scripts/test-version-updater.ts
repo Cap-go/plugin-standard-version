@@ -31,6 +31,9 @@ for (const [name, before, after] of cases) {
 // An empty literal is still a declaration and gets the release version.
 assert.equal(writeVersion('    private final String pluginVersion = "";', '2.0.0'), '    private final String pluginVersion = "2.0.0";')
 
+// An escaped quote inside the literal is part of the old value and is replaced as a whole.
+assert.equal(writeVersion('    public String getPluginVersion() {\n        return "\\"1.0.0\\"";\n    }', '2.0.0'), '    public String getPluginVersion() {\n        return "2.0.0";\n    }')
+
 // Values that are not a literal version must stay untouched.
 for (const untouched of [
   '    private final String pluginVersion = BuildConfig.PLUGIN_VERSION;',
