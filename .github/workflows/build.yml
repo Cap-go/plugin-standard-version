@@ -1,4 +1,4 @@
-name: Build source code and send to Capgo
+name: Build source code and publish to npm
 
 on:
   push:
@@ -8,12 +8,12 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     name: Build code and release
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26.x
       - name: Check out
         uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -23,9 +23,50 @@ jobs:
       - name: Lint
         id: lint_code
         run: bun run lint
+      - name: Test version updater
+        run: bun scripts/test-version-updater.ts
       - name: Build
         id: build_code
         run: bun run build
-      - uses: JS-DevTools/npm-publish@v4
+      - name: Setup Node.js for npm publish
+        uses: actions/setup-node@v7
         with:
-          token: ${{ secrets.NPM_TOKEN }}
+          node-version: 24.x
+          registry-url: 'https://registry.npmjs.org'
+      - name: Install npm CLI for staged publishing
+        run: npm install -g npm@^11.15.0
+      # Same staged publishing as the Capgo plugins: an OTP-protected token cannot run `npm publish` in CI.
+      - name: Stage publish @capgo/capacitor-plugin-standard-version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm stage publish --provenance --access public --ignore-scripts
+      - name: Request stage approval for @capgo/capacitor-plugin-standard-version
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.NPM_STAGE_DISPATCH_TOKEN }}
+        run: |
+          gh api --method POST repos/Cap-go/automations/dispatches \
+            -f event_type=npm-stage-approve \
+            -f "client_payload[repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[run_id]=${GITHUB_RUN_ID}" \
+            -f "client_payload[package]=@capgo/capacitor-plugin-standard-version"
+      # Plugin release workflows run `bunx capacitor-plugin-standard-version@latest`, so the legacy
+      # unscoped name must receive the same build.
+      # The approval bot covers the @capgo scope only: approve this stage on npmjs.com.
+      - name: Stage publish capacitor-plugin-standard-version (legacy name)
+        continue-on-error: true
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm pkg set name=capacitor-plugin-standard-version
+          npm stage publish --provenance --access public --ignore-scripts
+      - name: Request stage approval for capacitor-plugin-standard-version
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.NPM_STAGE_DISPATCH_TOKEN }}
+        run: |
+          gh api --method POST repos/Cap-go/automations/dispatches \
+            -f event_type=npm-stage-approve \
+            -f "client_payload[repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[run_id]=${GITHUB_RUN_ID}" \
+            -f "client_payload[package]=capacitor-plugin-standard-version"

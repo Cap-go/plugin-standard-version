@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { hasVersionDeclaration, readVersion, writeVersion } from '../src/bin/version-updater'
+
+const cases: Array<[string, string, string]> = [
+  ['swift typed', '    private let pluginVersion: String = "1.0.0"', '    private let pluginVersion: String = "2.0.0"'],
+  ['swift untyped', '    private let pluginVersion = "1.0.0"', '    private let pluginVersion = "2.0.0"'],
+  ['swift static', '    public static let pluginVersion = "1.0.0"', '    public static let pluginVersion = "2.0.0"'],
+  ['swift func', '    @objc public func getPluginVersion() -> String {\n        return "1.0.0"\n    }', '    @objc public func getPluginVersion() -> String {\n        return "2.0.0"\n    }'],
+  ['java field', '    private final String pluginVersion = "1.0.0";', '    private final String pluginVersion = "2.0.0";'],
+  ['java public field', '    public final String pluginVersion = "1.0.0";', '    public final String pluginVersion = "2.0.0";'],
+  ['java constant', '    public static final String PLUGIN_VERSION = "1.0.0";', '    public static final String PLUGIN_VERSION = "2.0.0";'],
+  ['java method', '    public String getPluginVersion() {\n        return "1.0.0";\n    }', '    public String getPluginVersion() {\n        return "2.0.0";\n    }'],
+  ['kotlin val', '    private val pluginVersion = "1.0.0"', '    private val pluginVersion = "2.0.0"'],
+  ['kotlin const', '        private const val PLUGIN_VERSION = "1.0.0"', '        private const val PLUGIN_VERSION = "2.0.0"'],
+  ['kotlin typed', '    private val pluginVersion: String = "1.0.0"', '    private val pluginVersion: String = "2.0.0"'],
+  ['kotlin expression fun', '    fun getPluginVersion(): String = "1.0.0"', '    fun getPluginVersion(): String = "2.0.0"'],
+  ['kotlin block fun', '    fun getPluginVersion(): String {\n        return "1.0.0"\n    }', '    fun getPluginVersion(): String {\n        return "2.0.0"\n    }'],
+]
+
+for (const [name, before, after] of cases) {
+  assert.ok(hasVersionDeclaration(before), `${name}: declaration not detected`)
+  assert.equal(readVersion(before), '1.0.0', `${name}: wrong version read`)
+  assert.equal(writeVersion(before, '2.0.0'), after, `${name}: wrong rewrite`)
+}
+
+// Values that are not a literal version must stay untouched.
+for (const untouched of [
+  '    private final String pluginVersion = BuildConfig.PLUGIN_VERSION;',
+  '        ret.put("version", implementation.getPluginVersion());',
+  '        call.resolve(["version": self.pluginVersion])',
+  '    private let otherVersion: String = "1.0.0"',
+]) {
+  assert.equal(hasVersionDeclaration(untouched), false, `matched: ${untouched}`)
+  assert.equal(writeVersion(untouched, '2.0.0'), untouched)
+}
+
+console.log(`version updater ok (${cases.length} forms)`)

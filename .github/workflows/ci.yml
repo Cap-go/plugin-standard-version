@@ -26,5 +26,7 @@ jobs:
         run: node scripts/verify-command-import.mjs
       - name: Lint
         run: bun run lint
+      - name: Test version updater
+        run: bun scripts/test-version-updater.ts
       - name: Build
         run: bun run build

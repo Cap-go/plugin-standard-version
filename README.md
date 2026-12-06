@@ -27,11 +27,15 @@ For an alpha prerelease use `npx capacitor-plugin-standard-version --prerelease 
 This package will automatically manage your changelog and the version number in 4 places:
 - package.json (version key)
 - package-lock.json (version key) optional
-- Your main iOS file (guessed) search for `private let pluginVersion: String = "(.*)"`
-- your main android file (guessed) search for `private final String pluginVersion = "(.*)"`
+- Every native file under `ios/Sources`, `ios/Plugin`, `android/src/main/java` and `android/src/main/kotlin` that declares the plugin version as a string literal, in any of these forms:
+  - Swift: `private let pluginVersion: String = "1.2.3"` (type annotation optional, `static` or `public` allowed), or `func getPluginVersion() -> String { return "1.2.3" }`
+  - Java: `private final String pluginVersion = "1.2.3";` (any modifiers), `static final String PLUGIN_VERSION = "1.2.3";`, or `String getPluginVersion() { return "1.2.3"; }`
+  - Kotlin: `private val pluginVersion = "1.2.3"`, `private const val PLUGIN_VERSION = "1.2.3"`, or `fun getPluginVersion(): String = "1.2.3"`
+
+When no file declares it, the tool falls back to the main iOS file and `<namespace>/<SwiftPluginName>.java`.
 
 If not present in your package add:
-in Android `private final String pluginVersion = "1.2.3"`
+in Android (Java) `private final String pluginVersion = "1.2.3";` or (Kotlin) `private val pluginVersion = "1.2.3"`
 in iOS `private let pluginVersion: String = "1.2.3"`
 
 Add in android then
