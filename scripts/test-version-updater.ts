@@ -33,6 +33,9 @@ for (const untouched of [
   '        call.resolve(["version": self.pluginVersion])',
   '    private let otherVersion: String = "1.0.0"',
   '    private val pluginVersion = """1.0.0"""',
+  '    public String getPluginVersion() {\n        return "v" + BuildConfig.VERSION_NAME;\n    }',
+  '    private final String pluginVersion = "v" + BuildConfig.VERSION_NAME;',
+  '    fun getPluginVersion(): String = "v" + BuildConfig.VERSION_NAME',
   '    let pluginVersion = """\n1.0.0\n"""',
 ]) {
   assert.equal(hasVersionDeclaration(untouched), false, `matched: ${untouched}`)
