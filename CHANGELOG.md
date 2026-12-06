@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [3.0.3](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.2...v3.0.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* bump every native pluginVersion form, including Kotlin, and restore npm publishing ([#187](https://github.com/Cap-go/plugin-standard-version/issues/187)) ([925b173](https://github.com/Cap-go/plugin-standard-version/commit/925b173c8394579143fba653f233bec6e2590123))
+
 ### [3.0.2](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.1...v3.0.2) (2026-11-30)
 
 ### [3.0.1](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.0...v3.0.1) (2026-11-23)
