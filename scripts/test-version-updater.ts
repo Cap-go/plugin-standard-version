@@ -14,6 +14,11 @@ const cases: Array<[string, string, string]> = [
   ['kotlin const', '        private const val PLUGIN_VERSION = "1.0.0"', '        private const val PLUGIN_VERSION = "2.0.0"'],
   ['kotlin typed', '    private val pluginVersion: String = "1.0.0"', '    private val pluginVersion: String = "2.0.0"'],
   ['kotlin expression fun', '    fun getPluginVersion(): String = "1.0.0"', '    fun getPluginVersion(): String = "2.0.0"'],
+  ['swift trailing comment', '    private let pluginVersion: String = "1.0.0" // keep in sync', '    private let pluginVersion: String = "2.0.0" // keep in sync'],
+  ['kotlin trailing comment', '    private val pluginVersion = "1.0.0" /* release */', '    private val pluginVersion = "2.0.0" /* release */'],
+  ['java trailing comment', '    private final String pluginVersion = "1.0.0"; // release', '    private final String pluginVersion = "2.0.0"; // release'],
+  ['swift next line comment', '    private let pluginVersion = "1.0.0"\n    // next', '    private let pluginVersion = "2.0.0"\n    // next'],
+  ['crlf', '    private let pluginVersion = "1.0.0"\r\n    }', '    private let pluginVersion = "2.0.0"\r\n    }'],
   ['kotlin block fun', '    fun getPluginVersion(): String {\n        return "1.0.0"\n    }', '    fun getPluginVersion(): String {\n        return "2.0.0"\n    }'],
 ]
 
@@ -37,6 +42,10 @@ for (const untouched of [
   '    private final String pluginVersion = "v" + BuildConfig.VERSION_NAME;',
   '    fun getPluginVersion(): String = "v" + BuildConfig.VERSION_NAME',
   '    let pluginVersion = """\n1.0.0\n"""',
+  '    private final String pluginVersion = "1."\n        + BuildConfig.VERSION_NAME;',
+  '    public String getPluginVersion() {\n        return "1."\n            + BuildConfig.VERSION_NAME;\n    }',
+  '    private let pluginVersion = "1."\n        + suffix',
+  '    private val pluginVersion = "1.0.0"\n        .trim()',
 ]) {
   assert.equal(hasVersionDeclaration(untouched), false, `matched: ${untouched}`)
   assert.equal(writeVersion(untouched, '2.0.0'), untouched)

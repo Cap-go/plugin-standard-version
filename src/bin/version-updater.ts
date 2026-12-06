@@ -2,22 +2,31 @@
 // Each pattern captures the text before the version, the version, and the closing quote,
 // so the source keeps its exact form and only the version changes.
 // A quote that opens a triple-quoted raw string is never matched, and the literal must be the whole
-// value (followed only by `;`, `}` or the end of the line), so computed values stay untouched.
+// value, so computed values stay untouched.
 const NAME = '(?:pluginVersion|PLUGIN_VERSION)'
+
+// Java: the statement must end right after the literal (a trailing comment may follow the `;`).
+const END_JAVA = '(?=\\s*;)'
+// Swift and Kotlin: the literal ends the expression when it is followed by `;`, `}`, a comment, or the end
+// of the line, and the next line does not continue the expression with an operator (`+ x`, `.trim()`).
+const END_LINE = '(?=[ \\t]*(?:[;}]|//|/\\*|\\r?\\n(?![ \\t]*(?:[-+*%&|^.?:<>=]|/(?![/*])))|$))'
+
+const OPEN = '"(?!"")'
+const VALUE = '([^"]*)'
 
 export const VERSION_PATTERNS: RegExp[] = [
   // Swift constant: private let pluginVersion: String = "1.2.3", static let PLUGIN_VERSION = "1.2.3"
-  new RegExp(`((?:(?:public|private|fileprivate|internal|static)\\s+)*let\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*"(?!""))([^"]*)("(?=\\s*(?:[;}\\n]|$)))`, 'g'),
+  new RegExp(`((?:(?:public|private|fileprivate|internal|static)\\s+)*let\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*${OPEN})${VALUE}("${END_LINE})`, 'g'),
   // Java constant: private final String pluginVersion = "1.2.3"; public static final String PLUGIN_VERSION = "1.2.3";
-  new RegExp(`((?:(?:public|private|protected|static|final)\\s+)*String\\s+${NAME}\\s*=\\s*"(?!""))([^"]*)("(?=\\s*(?:[;}\\n]|$)))`, 'g'),
+  new RegExp(`((?:(?:public|private|protected|static|final)\\s+)*String\\s+${NAME}\\s*=\\s*${OPEN})${VALUE}("${END_JAVA})`, 'g'),
   // Kotlin constant: private val pluginVersion = "1.2.3", private const val PLUGIN_VERSION: String = "1.2.3"
-  new RegExp(`((?:(?:public|private|protected|internal|const)\\s+)*val\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*"(?!""))([^"]*)("(?=\\s*(?:[;}\\n]|$)))`, 'g'),
+  new RegExp(`((?:(?:public|private|protected|internal|const)\\s+)*val\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*${OPEN})${VALUE}("${END_LINE})`, 'g'),
   // Swift function: func getPluginVersion() -> String { return "1.2.3" }
-  /(func\s+getPluginVersion\(\)\s*->\s*String\s*\{\s*(?:return\s+)?"(?!""))([^"]*)("(?=\s*(?:[;}\n]|$)))/g,
+  new RegExp(`(func\\s+getPluginVersion\\(\\)\\s*->\\s*String\\s*\\{\\s*(?:return\\s+)?${OPEN})${VALUE}("${END_LINE})`, 'g'),
   // Java method: String getPluginVersion() { return "1.2.3"; }
-  /(String\s+getPluginVersion\(\)\s*\{\s*return\s+"(?!""))([^"]*)("(?=\s*(?:[;}\n]|$)))/g,
+  new RegExp(`(String\\s+getPluginVersion\\(\\)\\s*\\{\\s*return\\s+${OPEN})${VALUE}("${END_JAVA})`, 'g'),
   // Kotlin function: fun getPluginVersion(): String = "1.2.3" or { return "1.2.3" }
-  /(fun\s+getPluginVersion\(\)\s*(?::\s*String\s*)?(?:=\s*|\{\s*return\s+)"(?!""))([^"]*)("(?=\s*(?:[;}\n]|$)))/g,
+  new RegExp(`(fun\\s+getPluginVersion\\(\\)\\s*(?::\\s*String\\s*)?(?:=\\s*|\\{\\s*return\\s+)${OPEN})${VALUE}("${END_LINE})`, 'g'),
 ]
 
 export function hasVersionDeclaration(contents: string): boolean {
