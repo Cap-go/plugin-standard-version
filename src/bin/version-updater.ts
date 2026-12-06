@@ -1,21 +1,22 @@
 // Native plugin version strings rewritten on every release.
 // Each pattern captures the text before the version, the version, and the closing quote,
 // so the source keeps its exact form and only the version changes.
+// A quote that opens a triple-quoted raw string is never matched, so those stay untouched.
 const NAME = '(?:pluginVersion|PLUGIN_VERSION)'
 
 export const VERSION_PATTERNS: RegExp[] = [
   // Swift constant: private let pluginVersion: String = "1.2.3", static let PLUGIN_VERSION = "1.2.3"
-  new RegExp(`((?:(?:public|private|fileprivate|internal|static)\\s+)*let\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*")([^"]*)(")`, 'g'),
+  new RegExp(`((?:(?:public|private|fileprivate|internal|static)\\s+)*let\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*"(?!""))([^"]*)(")`, 'g'),
   // Java constant: private final String pluginVersion = "1.2.3"; public static final String PLUGIN_VERSION = "1.2.3";
-  new RegExp(`((?:(?:public|private|protected|static|final)\\s+)*String\\s+${NAME}\\s*=\\s*")([^"]*)(")`, 'g'),
+  new RegExp(`((?:(?:public|private|protected|static|final)\\s+)*String\\s+${NAME}\\s*=\\s*"(?!""))([^"]*)(")`, 'g'),
   // Kotlin constant: private val pluginVersion = "1.2.3", private const val PLUGIN_VERSION: String = "1.2.3"
-  new RegExp(`((?:(?:public|private|protected|internal|const)\\s+)*val\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*")([^"]*)(")`, 'g'),
+  new RegExp(`((?:(?:public|private|protected|internal|const)\\s+)*val\\s+${NAME}\\s*(?::\\s*String\\s*)?=\\s*"(?!""))([^"]*)(")`, 'g'),
   // Swift function: func getPluginVersion() -> String { return "1.2.3" }
-  /(func\s+getPluginVersion\(\)\s*->\s*String\s*\{\s*(?:return\s+)?")([^"]*)(")/g,
+  /(func\s+getPluginVersion\(\)\s*->\s*String\s*\{\s*(?:return\s+)?"(?!""))([^"]*)(")/g,
   // Java method: String getPluginVersion() { return "1.2.3"; }
-  /(String\s+getPluginVersion\(\)\s*\{\s*return\s+")([^"]*)(")/g,
+  /(String\s+getPluginVersion\(\)\s*\{\s*return\s+"(?!""))([^"]*)(")/g,
   // Kotlin function: fun getPluginVersion(): String = "1.2.3" or { return "1.2.3" }
-  /(fun\s+getPluginVersion\(\)\s*(?::\s*String\s*)?(?:=\s*|\{\s*return\s+)")([^"]*)(")/g,
+  /(fun\s+getPluginVersion\(\)\s*(?::\s*String\s*)?(?:=\s*|\{\s*return\s+)"(?!""))([^"]*)(")/g,
 ]
 
 export function hasVersionDeclaration(contents: string): boolean {

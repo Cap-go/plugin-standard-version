@@ -23,12 +23,17 @@ for (const [name, before, after] of cases) {
   assert.equal(writeVersion(before, '2.0.0'), after, `${name}: wrong rewrite`)
 }
 
+// An empty literal is still a declaration and gets the release version.
+assert.equal(writeVersion('    private final String pluginVersion = "";', '2.0.0'), '    private final String pluginVersion = "2.0.0";')
+
 // Values that are not a literal version must stay untouched.
 for (const untouched of [
   '    private final String pluginVersion = BuildConfig.PLUGIN_VERSION;',
   '        ret.put("version", implementation.getPluginVersion());',
   '        call.resolve(["version": self.pluginVersion])',
   '    private let otherVersion: String = "1.0.0"',
+  '    private val pluginVersion = """1.0.0"""',
+  '    let pluginVersion = """\n1.0.0\n"""',
 ]) {
   assert.equal(hasVersionDeclaration(untouched), false, `matched: ${untouched}`)
   assert.equal(writeVersion(untouched, '2.0.0'), untouched)
