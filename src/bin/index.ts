@@ -4,8 +4,7 @@ import { extname, join } from 'node:path'
 import standardVersion from 'commit-and-tag-version'
 import command from 'commit-and-tag-version/command.js'
 import merge from 'merge-deep'
-import * as android from './android'
-import * as ios from './ios'
+import * as versionUpdater from './version-updater'
 
 async function findByExtension(dir: string, ext: string): Promise<string[]> {
   const matchedFiles = []
@@ -86,6 +85,41 @@ async function findPathPlugin(): Promise<{ iosPath: string, androidPath: string 
   return { iosPath, androidPath }
 }
 
+const NATIVE_SOURCE_DIRS = [
+  './ios/Sources',
+  './ios/Plugin',
+  './android/src/main/java',
+  './android/src/main/kotlin',
+]
+const NATIVE_EXTENSIONS = new Set(['.swift', '.java', '.kt'])
+
+async function listNativeFiles(dir: string): Promise<string[]> {
+  if (!existsSync(dir))
+    return []
+  const entries = await readdir(dir, { withFileTypes: true })
+  const files: string[] = []
+  for (const entry of entries) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory())
+      files.push(...await listNativeFiles(path))
+    else if (NATIVE_EXTENSIONS.has(extname(entry.name)))
+      files.push(path)
+  }
+  return files
+}
+
+/** Every native source file that declares `pluginVersion` (Swift, Java or Kotlin), sorted for stable output. */
+export async function findVersionFiles(): Promise<string[]> {
+  const files: string[] = []
+  for (const dir of NATIVE_SOURCE_DIRS) {
+    for (const file of await listNativeFiles(dir)) {
+      if (versionUpdater.hasVersionDeclaration(readFileSync(file, 'utf8')))
+        files.push(file)
+    }
+  }
+  return files.sort()
+}
+
 const baseConfig = {
   noVerify: true,
   tagPrefix: '',
@@ -96,14 +130,6 @@ const baseConfig = {
     },
   ],
   bumpFiles: [
-    {
-      filename: '',
-      updater: android,
-    },
-    {
-      filename: '',
-      updater: ios,
-    },
     {
       filename: './package.json',
       type: 'json',
@@ -118,9 +144,13 @@ const baseConfig = {
 async function run() {
   try {
     // merge base config with user config
-    const { iosPath, androidPath } = await findPathPlugin()
-    baseConfig.bumpFiles[0].filename = androidPath
-    baseConfig.bumpFiles[1].filename = iosPath
+    // Bump every native file that declares pluginVersion; fall back to the guessed main files.
+    let nativeFiles = await findVersionFiles()
+    if (nativeFiles.length === 0) {
+      const { iosPath, androidPath } = await findPathPlugin()
+      nativeFiles = [androidPath, iosPath]
+    }
+    baseConfig.bumpFiles.unshift(...nativeFiles.map(filename => ({ filename, updater: versionUpdater })) as any[])
     const finalConfig = merge(command.argv, baseConfig)
     await standardVersion(finalConfig)
   }
