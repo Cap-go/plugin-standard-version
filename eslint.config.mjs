@@ -5,7 +5,7 @@ export default antfu(
     rules: {
     },
     ignores: [
-      'webpack.config.js',
+      'dist',
     ],
   },
 )

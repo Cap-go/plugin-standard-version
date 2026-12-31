@@ -8,7 +8,7 @@ All config from `.versionrc`, `.versionrc.json`, or `.versionrc.js` is supported
 
 ## Requirements
 
-Node.js **22+** is required (`commit-and-tag-version` v13 raises the minimum Node version).
+Node.js **22.12+** is required: `commit-and-tag-version` v13 and its `yargs` dependency need Node `^22.12.0`, and the CommonJS CLI loads that ES module with `require()`, which Node supports without a flag from 22.12.
 
 ## Install
 
