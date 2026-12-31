@@ -53,4 +53,6 @@ jobs:
           tarball="$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" | tail -n1)"
           echo "tarball=$RUNNER_TEMP/$tarball" >> "$GITHUB_OUTPUT"
       - name: Smoke test the tarball
-        run: node scripts/smoke-test.mjs "${{ steps.pack.outputs.tarball }}"
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: node scripts/smoke-test.mjs "$TARBALL"
