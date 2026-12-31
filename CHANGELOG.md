@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [3.0.5](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.4...v3.0.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* keep the plugin major equal to the @capacitor/core major ([#190](https://github.com/Cap-go/plugin-standard-version/issues/190)) ([fd4432a](https://github.com/Cap-go/plugin-standard-version/commit/fd4432acd86a4bd01327b62869e88b2c9e1f727b))
+
 ### [3.0.4](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.3...v3.0.4) (2026-12-31)
 
 ### [3.0.3](https://github.com/Cap-go/plugin-standard-version/compare/v3.0.2...v3.0.3) (2026-12-06)
