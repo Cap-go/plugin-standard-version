@@ -193,13 +193,35 @@ async function main() {
     noFileBump: true,
     releaseAs: '10.0.0',
     predictVersion: never,
-  }), /would release major 10/)
+  }), /set package.json to 10\.0\.0 first/)
   assert.deepEqual(await decideRelease({
     currentVersion: '9.0.0',
     capacitorMajor: 9,
     noFileBump: true,
     predictVersion: never,
   }), { releaseAs: undefined })
+
+  await assert.rejects(decideRelease({
+    currentVersion: '9.0.2',
+    capacitorMajor: 9,
+    noFileBump: true,
+    releaseAs: '9.3.0',
+    predictVersion: never,
+  }), /set package.json to 9\.3\.0 first/)
+  assert.deepEqual(await decideRelease({
+    currentVersion: '9.0.2',
+    capacitorMajor: 9,
+    noFileBump: true,
+    releaseAs: '9.0.2',
+    predictVersion: never,
+  }), { releaseAs: '9.0.2' })
+  // Keywords are case-insensitive, as in commit-and-tag-version.
+  assert.deepEqual(await decideRelease({
+    currentVersion: '9.0.2',
+    capacitorMajor: 9,
+    releaseAs: 'Minor',
+    predictVersion: predict('9.0.2', null),
+  }), { releaseAs: 'minor' })
 
   console.log('capacitor major tests passed')
 }

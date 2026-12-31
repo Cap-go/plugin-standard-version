@@ -67,9 +67,13 @@ export interface ReleaseDecision {
 
 export async function decideRelease(input: ReleaseDecisionInput): Promise<ReleaseDecision> {
   const { currentVersion, capacitorMajor: cap, predictVersion } = input
-  const explicit = input.releaseAs === undefined || input.releaseAs === null || input.releaseAs === ''
+  const raw = input.releaseAs === undefined || input.releaseAs === null || input.releaseAs === ''
     ? undefined
     : String(input.releaseAs)
+  // commit-and-tag-version accepts keywords in any case but passes them as-is to semver.inc, which only knows lowercase.
+  const explicit = raw !== undefined && RELEASE_TYPES.includes(raw.toLowerCase())
+    ? raw.toLowerCase()
+    : raw
   if (cap === null)
     return { releaseAs: explicit }
 
@@ -95,9 +99,12 @@ export async function decideRelease(input: ReleaseDecisionInput): Promise<Releas
         + `set the version to ${cap}.x.y first.`,
       )
     }
-    const explicitMajor = semverMajor(explicit)
-    if (explicitMajor !== null && explicitMajor !== cap)
-      throw new Error(`--release-as ${explicit} would release major ${explicitMajor}, but the plugin targets @capacitor/core ${cap}.`)
+    if (semverMajor(explicit) !== null && explicit.replace(/^v/, '') !== currentVersion) {
+      throw new Error(
+        `--release-as ${explicit} differs from package.json version ${currentVersion}, but this release does not bump the files: `
+        + `set package.json to ${explicit} first.`,
+      )
+    }
     return { releaseAs: explicit }
   }
 
