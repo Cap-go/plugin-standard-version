@@ -47,13 +47,15 @@ export interface ReleaseDecisionInput {
   currentVersion: string
   /** Major of the targeted `@capacitor/core`, or null when the package does not depend on it. */
   capacitorMajor: number | null
-  /** Explicit `--release-as` given by the user, if any. */
+  /** Explicit `--release-as` given by the user (or printed by a `prebump` script), if any. */
   releaseAs?: string
+  /** `--first-release` or `skip.bump`: commit-and-tag-version will not write a new version to the files. */
+  noFileBump?: boolean
   /**
-   * Version commit-and-tag-version would release without any override (null when it would not release).
-   * Only called when the current major already equals the Capacitor major and no `--release-as` was given.
+   * Version commit-and-tag-version would release with this `releaseAs` (null when it would not release).
+   * It must follow commit-and-tag-version's own rules, including prereleases.
    */
-  predictVersion: () => Promise<string | null>
+  predictVersion: (releaseAs?: string) => Promise<string | null>
 }
 
 export interface ReleaseDecision {
@@ -64,9 +66,12 @@ export interface ReleaseDecision {
 }
 
 export async function decideRelease(input: ReleaseDecisionInput): Promise<ReleaseDecision> {
-  const { currentVersion, capacitorMajor: cap, releaseAs } = input
+  const { currentVersion, capacitorMajor: cap, predictVersion } = input
+  const explicit = input.releaseAs === undefined || input.releaseAs === null || input.releaseAs === ''
+    ? undefined
+    : String(input.releaseAs)
   if (cap === null)
-    return { releaseAs }
+    return { releaseAs: explicit }
 
   const current = semverMajor(currentVersion)
   if (current === null)
@@ -79,25 +84,29 @@ export async function decideRelease(input: ReleaseDecisionInput): Promise<Releas
     )
   }
 
-  const explicit = releaseAs === undefined || releaseAs === null || releaseAs === ''
-    ? undefined
-    : String(releaseAs)
-  if (explicit !== undefined) {
-    const type = explicit.toLowerCase()
-    let targetMajor: number | null
-    if (RELEASE_TYPES.includes(type)) {
-      targetMajor = type === 'major'
-        ? current + 1
-        : current
-    }
-    else {
-      targetMajor = semverMajor(explicit)
-    }
-    if (targetMajor === null)
-      throw new Error(`--release-as "${explicit}" must be major, minor, patch or a valid version`)
-    if (targetMajor !== cap) {
+  if (explicit !== undefined && !RELEASE_TYPES.includes(explicit.toLowerCase()) && semverMajor(explicit) === null)
+    throw new Error(`--release-as "${explicit}" must be major, minor, patch or a valid version`)
+
+  if (input.noFileBump) {
+    // --first-release ignores releaseAs and skip.bump leaves the files untouched: the files must already be aligned.
+    if (current !== cap) {
       throw new Error(
-        `--release-as ${explicit} would release major ${targetMajor}, but the plugin targets @capacitor/core ${cap}: `
+        `package.json version ${currentVersion} has major ${current}, but the plugin targets @capacitor/core ${cap} and this release does not bump the files: `
+        + `set the version to ${cap}.x.y first.`,
+      )
+    }
+    const explicitMajor = semverMajor(explicit)
+    if (explicitMajor !== null && explicitMajor !== cap)
+      throw new Error(`--release-as ${explicit} would release major ${explicitMajor}, but the plugin targets @capacitor/core ${cap}.`)
+    return { releaseAs: explicit }
+  }
+
+  if (explicit !== undefined) {
+    const predicted = await predictVersion(explicit)
+    const predictedMajor = semverMajor(predicted)
+    if (predictedMajor !== cap) {
+      throw new Error(
+        `--release-as (or prebump) ${explicit} would release ${predicted}, but the plugin targets @capacitor/core ${cap}: `
         + `the plugin major must equal the Capacitor major.`,
       )
     }
@@ -111,7 +120,7 @@ export async function decideRelease(input: ReleaseDecisionInput): Promise<Releas
     }
   }
 
-  const predicted = await input.predictVersion()
+  const predicted = await predictVersion()
   const predictedMajor = semverMajor(predicted)
   if (predictedMajor !== null && predictedMajor > cap) {
     return {
