@@ -28,5 +28,7 @@ jobs:
         run: bun run lint
       - name: Test version updater
         run: bun scripts/test-version-updater.ts
+      - name: Test Capacitor major alignment
+        run: bun scripts/test-capacitor-major.ts
       - name: Build
         run: bun run build

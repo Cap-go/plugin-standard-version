@@ -34,6 +34,15 @@ This package will automatically manage your changelog and the version number in 
 
 When no file declares it, the tool falls back to the main iOS file and `<namespace>/<SwiftPluginName>.java`.
 
+## Major version follows Capacitor
+
+The plugin major always equals the major of the `@capacitor/core` it targets (read from `peerDependencies`, else `devDependencies`, else `dependencies`):
+- Same major: a `feat!` or `BREAKING CHANGE` commit releases a minor instead of a new major (a warning is printed).
+- `@capacitor/core` moved to a higher major: the release is `<capacitor major>.0.0`.
+- package.json major above the Capacitor major: the release fails.
+- An explicit `--release-as` is used only when it keeps the majors equal; otherwise the release fails.
+- No `@capacitor/core` dependency: versions follow conventional commits as before.
+
 If not present in your package add:
 in Android (Java) `private final String pluginVersion = "1.2.3";` or (Kotlin) `private val pluginVersion = "1.2.3"`
 in iOS `private let pluginVersion: String = "1.2.3"`

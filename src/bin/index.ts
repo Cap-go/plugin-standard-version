@@ -3,7 +3,10 @@ import { readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import standardVersion from 'commit-and-tag-version'
 import command from 'commit-and-tag-version/command.js'
+import defaults from 'commit-and-tag-version/defaults.js'
+import bump from 'commit-and-tag-version/lib/lifecycles/bump.js'
 import merge from 'merge-deep'
+import { capacitorMajor, decideRelease } from './capacitor-major'
 import * as versionUpdater from './version-updater'
 
 async function findByExtension(dir: string, ext: string): Promise<string[]> {
@@ -141,6 +144,30 @@ const baseConfig = {
   ],
 }
 
+/**
+ * A Capgo plugin major always equals its @capacitor/core major: fail when it is above,
+ * jump to the Capacitor major when it is below, and turn a breaking-change major bump into a minor.
+ */
+async function alignMajorWithCapacitor(config: any) {
+  const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
+  const decision = await decideRelease({
+    currentVersion: pkg.version,
+    capacitorMajor: capacitorMajor(pkg),
+    releaseAs: config.releaseAs,
+    // Dry run of commit-and-tag-version's own bump step: same preset, tags and prerelease handling, no writes.
+    predictVersion: () => bump({
+      ...defaults,
+      ...config,
+      dryRun: true,
+      silent: true,
+      scripts: {},
+    }, pkg.version),
+  })
+  if (decision.warning)
+    console.warn(`[capacitor-plugin-standard-version] ${decision.warning}`)
+  config.releaseAs = decision.releaseAs
+}
+
 async function run() {
   try {
     // merge base config with user config
@@ -152,6 +179,7 @@ async function run() {
     }
     baseConfig.bumpFiles.unshift(...nativeFiles.map(filename => ({ filename, updater: versionUpdater })) as any[])
     const finalConfig = merge(command.argv, baseConfig)
+    await alignMajorWithCapacitor(finalConfig)
     await standardVersion(finalConfig)
   }
   catch (error) {
