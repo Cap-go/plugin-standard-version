@@ -3,12 +3,22 @@ name: Smoke test published package
 # build.yml only stages the npm publish: a version becomes public after someone approves the stage,
 # which can take minutes or days. So the post-publish smoke test cannot run inside build.yml.
 # Instead this workflow polls npm on a schedule and smoke tests every newly published version once.
+#
+# Which versions: every version (stable or prerelease) published to npm since SMOKE_SINCE, the date
+# this workflow was added, that has no marker tag yet, oldest first, at most MAX_TARGETS per run.
+# Testing every version, not only `latest`, means a version superseded between two polls is still
+# tested; the date bound keeps the first run from testing the whole history.
+#
 # A tested version is recorded with a marker tag:
 #   smoke-tested/<version>         @capgo/capacitor-plugin-standard-version
 #   smoke-tested-legacy/<version>  capacitor-plugin-standard-version (legacy unscoped name)
-# Marker tags contain a slash, so the `tags: '*'` filter of build.yml never matches them, they are
-# not semver so commit-and-tag-version ignores them, and pushes made with GITHUB_TOKEN never start
-# other workflows anyway.
+# The marker points at the release commit (tag v<version>) and is created through the REST API, so it
+# does not depend on the local clone having that commit. Marker tags contain a slash, so the
+# `tags: '*'` filter of build.yml never matches them, they are not semver so commit-and-tag-version
+# ignores them, and refs created with GITHUB_TOKEN never start other workflows anyway.
+#
+# Only the record job can write to the repository; the job that installs and runs the published
+# package has read-only permissions and no persisted credentials.
 
 on:
   schedule:
@@ -16,11 +26,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to smoke test (default the npm "latest" of @capgo/capacitor-plugin-standard-version). Waits up to 30 minutes for it to appear on npm.
+        description: Only this version (default every untested version published since SMOKE_SINCE). Waits up to 30 minutes for it to appear on npm.
         required: false
         type: string
       force:
-        description: Run even if the version already has a marker tag
+        description: Test even if the version already has a marker tag (an existing marker is kept as is)
         required: false
         type: boolean
         default: false
@@ -35,6 +45,8 @@ permissions:
 env:
   SCOPED_NAME: '@capgo/capacitor-plugin-standard-version'
   LEGACY_NAME: capacitor-plugin-standard-version
+  SMOKE_SINCE: '2026-12-31T00:00:00Z'
+  MAX_TARGETS: 10
 
 jobs:
   resolve:
@@ -44,8 +56,6 @@ jobs:
     outputs:
       targets: ${{ steps.resolve.outputs.targets }}
     steps:
-      - name: Check out
-        uses: actions/checkout@v7
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -53,52 +63,92 @@ jobs:
       - name: Resolve targets
         id: resolve
         env:
+          GH_TOKEN: ${{ github.token }}
           INPUT_VERSION: ${{ inputs.version }}
           FORCE: ${{ inputs.force && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          version="${INPUT_VERSION:-}"
-          if [ -z "$version" ]; then
-            version="$(npm view "$SCOPED_NAME" version)"
-          fi
-          if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' <<<"$version"; then
-            echo "::error::Invalid version '$version'"
-            exit 1
-          fi
-          echo "Scoped version to check: $version"
 
+          # Existing marker tags, from the API (paginated).
+          markers="$(mktemp)"
+          page=1
+          while :; do
+            body="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/git/matching-refs/tags/smoke-tested?per_page=100&page=$page")"
+            count="$(jq 'length' <<<"$body")"
+            jq -r '.[].ref | sub("^refs/tags/"; "")' <<<"$body" >>"$markers"
+            if [ "$count" -lt 100 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+          echo "Existing markers: $(wc -l <"$markers" | tr -d ' ')"
           has_marker() {
-            git ls-remote --exit-code --tags origin "refs/tags/$1" >/dev/null 2>&1
+            [ "$FORCE" != "true" ] && grep -Fxq "$1" "$markers"
           }
+
+          # npm answers a single string instead of an array when there is one version.
+          npm_versions() {
+            local json
+            json="$(npm view "$1" versions --json 2>/dev/null || true)"
+            if [ -z "$json" ]; then
+              echo '[]'
+            else
+              jq -c 'if type == "array" then . else [.] end' <<<"$json"
+            fi
+          }
+          scoped_versions="$(npm_versions "$SCOPED_NAME")"
+          legacy_versions="$(npm_versions "$LEGACY_NAME")"
+
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' <<<"$INPUT_VERSION"; then
+              echo "::error::Invalid version '$INPUT_VERSION'"
+              exit 1
+            fi
+            # Not necessarily published yet: the smoke job waits for it.
+            candidates="$INPUT_VERSION"
+          else
+            # Published since SMOKE_SINCE (ISO dates compare as strings), still listed, oldest first.
+            candidates="$(npm view "$SCOPED_NAME" time --json | jq -r --arg since "$SMOKE_SINCE" --argjson versions "$scoped_versions" '
+              to_entries
+              | map(select(.key != "created" and .key != "modified" and .value >= $since and (.key as $v | $versions | index($v))))
+              | sort_by(.value) | .[].key')"
+          fi
+          echo "Candidates: $(tr '\n' ' ' <<<"$candidates")"
 
           targets='[]'
           add_target() {
             targets="$(jq -c --arg name "$1" --arg version "$2" --arg marker "$3" \
               '. + [{name: $name, version: $version, marker: $marker}]' <<<"$targets")"
           }
-
-          if [ "$FORCE" = "true" ] || ! has_marker "smoke-tested/$version"; then
-            add_target "$SCOPED_NAME" "$version" "smoke-tested/$version"
-          else
-            echo "$SCOPED_NAME@$version already smoke tested (tag smoke-tested/$version)"
-          fi
-
-          # The legacy name gets the same build, but its stage is approved by hand on npmjs.com
-          # (build.yml marks it continue-on-error), so it can lag behind. Test it at the same version
-          # once that version exists on npm; until then only warn, so the schedule stays green and
-          # the scoped package is still covered.
-          legacy_published="$(npm view "$LEGACY_NAME@$version" version 2>/dev/null || true)"
-          if [ "$legacy_published" = "$version" ]; then
-            if [ "$FORCE" = "true" ] || ! has_marker "smoke-tested-legacy/$version"; then
-              add_target "$LEGACY_NAME" "$version" "smoke-tested-legacy/$version"
+          newest=""
+          for version in $candidates; do
+            newest="$version"
+            if has_marker "smoke-tested/$version"; then
+              echo "$SCOPED_NAME@$version already smoke tested"
             else
-              echo "$LEGACY_NAME@$version already smoke tested (tag smoke-tested-legacy/$version)"
+              add_target "$SCOPED_NAME" "$version" "smoke-tested/$version"
             fi
-          else
-            legacy_latest="$(npm view "$LEGACY_NAME" version 2>/dev/null || echo none)"
-            echo "::warning::$LEGACY_NAME@$version is not on npm yet (its latest is $legacy_latest); approve its staged publish on npmjs.com. It will be smoke tested once published."
+            # The legacy name gets the same build, but its stage is approved by hand on npmjs.com
+            # (build.yml marks it continue-on-error), so it can lag behind or skip versions.
+            # Test it at every candidate version it has; a missing version is not a failure.
+            if jq -e --arg v "$version" 'index($v)' <<<"$legacy_versions" >/dev/null; then
+              if has_marker "smoke-tested-legacy/$version"; then
+                echo "$LEGACY_NAME@$version already smoke tested"
+              else
+                add_target "$LEGACY_NAME" "$version" "smoke-tested-legacy/$version"
+              fi
+            fi
+          done
+          if [ -n "$newest" ] && ! jq -e --arg v "$newest" 'index($v)' <<<"$legacy_versions" >/dev/null; then
+            echo "::warning::$LEGACY_NAME@$newest is not on npm (its latest is $(npm view "$LEGACY_NAME" version 2>/dev/null || echo none)); approve its staged publish on npmjs.com. It is smoke tested once published."
           fi
 
+          total="$(jq 'length' <<<"$targets")"
+          if [ "$total" -gt "$MAX_TARGETS" ]; then
+            echo "::notice::$total untested targets, testing the oldest $MAX_TARGETS now; the next runs take the rest."
+            targets="$(jq -c --argjson max "$MAX_TARGETS" '.[:$max]' <<<"$targets")"
+          fi
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "Targets: $targets"
 
@@ -106,61 +156,118 @@ jobs:
     needs: resolve
     if: needs.resolve.outputs.targets != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    name: Smoke test ${{ matrix.target.name }}@${{ matrix.target.version }}
+    timeout-minutes: 60
+    name: Smoke test published versions
     permissions:
-      contents: write # push the marker tag
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ${{ fromJSON(needs.resolve.outputs.targets) }}
+      contents: read
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           # Oldest Node line allowed by engines.node, where breakage shows up first.
           node-version: 22.x
       - name: Smoke test
+        id: smoke
         env:
-          TARGET: ${{ matrix.target.name }}@${{ matrix.target.version }}
-        run: node scripts/smoke-test.mjs "$TARGET" --wait-timeout=1800 --poll-interval=20
-      - name: Record marker tag
+          TARGETS: ${{ needs.resolve.outputs.targets }}
+        run: |
+          set -uo pipefail
+          # One target after another; record which passed so the record job marks only those.
+          passed='[]'
+          failed=()
+          while IFS= read -r target; do
+            spec="$(jq -r '"\(.name)@\(.version)"' <<<"$target")"
+            echo "::group::$spec"
+            if node scripts/smoke-test.mjs "$spec" --wait-timeout=1800 --poll-interval=20; then
+              passed="$(jq -c --argjson t "$target" '. + [$t]' <<<"$passed")"
+            else
+              failed+=("$spec")
+            fi
+            echo "::endgroup::"
+          done < <(jq -c '.[]' <<<"$TARGETS")
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+          if [ "${#failed[@]}" -gt 0 ]; then
+            {
+              echo "## Smoke test FAILED"
+              echo
+              for spec in "${failed[@]}"; do
+                echo "- \`$spec\` failed the post-publish smoke test. No marker was recorded, so the next run tests it again."
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+            for spec in "${failed[@]}"; do
+              echo "::error::Smoke test failed for $spec"
+            done
+            exit 1
+          fi
+
+  record:
+    needs: smoke
+    # Also after a partial failure: the versions that passed still get their marker.
+    if: always() && needs.smoke.outputs.passed != '' && needs.smoke.outputs.passed != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    name: Record marker tags
+    permissions:
+      contents: write # create the marker tags
+    steps:
+      - name: Create marker tags
         env:
-          VERSION: ${{ matrix.target.version }}
-          MARKER: ${{ matrix.target.marker }}
-          FORCE: ${{ inputs.force && 'true' || 'false' }}
+          GH_TOKEN: ${{ github.token }}
+          PASSED: ${{ needs.smoke.outputs.passed }}
         run: |
           set -euo pipefail
-          # Point the marker at the release commit when the version tag exists (bump_version.yml tags
-          # vX.Y.Z), else at the checked out commit. An annotated tag is listed twice: prefer its
-          # peeled `^{}` entry, which is the commit.
-          sha=""
-          for tag in "v$VERSION" "$VERSION"; do
-            sha="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" \
-              | awk '{ if ($2 ~ /\^\{\}$/) peeled = $1; else plain = $1 } END { print (peeled != "" ? peeled : plain) }')"
-            if [ -n "$sha" ]; then
-              break
-            fi
-          done
-          if [ -z "$sha" ]; then
-            sha="$GITHUB_SHA"
-          fi
-          if [ "$FORCE" = "true" ]; then
-            git push --force origin "$sha:refs/tags/$MARKER"
-          else
-            git push origin "$sha:refs/tags/$MARKER"
-          fi
-          echo "Recorded $MARKER at $sha"
-      - name: Report failure
-        if: failure()
-        env:
-          TARGET: ${{ matrix.target.name }}@${{ matrix.target.version }}
-        run: |
-          {
-            echo "## Smoke test FAILED"
-            echo
-            echo "\`$TARGET\` failed the post-publish smoke test."
-            echo "No marker tag was recorded, so the next scheduled run tests it again."
-          } >> "$GITHUB_STEP_SUMMARY"
+          api() { # <method> <path> [json body]; prints the body, then the HTTP status on the last line
+            curl -sSL -X "$1" -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              -w '\n%{http_code}' ${3:+--data "$3"} "https://api.github.com/repos/$GITHUB_REPOSITORY/$2"
+          }
+          # Commit of the release tag (bump_version.yml tags vX.Y.Z), peeling annotated tags.
+          release_commit() {
+            local tag response status type sha
+            for tag in "v$1" "$1"; do
+              response="$(api GET "git/ref/tags/$tag")"
+              status="$(tail -n1 <<<"$response")"
+              [ "$status" = 200 ] || continue
+              type="$(sed '$d' <<<"$response" | jq -r '.object.type')"
+              sha="$(sed '$d' <<<"$response" | jq -r '.object.sha')"
+              while [ "$type" = tag ]; do
+                response="$(api GET "git/tags/$sha")"
+                type="$(sed '$d' <<<"$response" | jq -r '.object.type')"
+                sha="$(sed '$d' <<<"$response" | jq -r '.object.sha')"
+              done
+              echo "$sha"
+              return
+            done
+            echo "$GITHUB_SHA"
+          }
+          status_all=0
+          while IFS= read -r target; do
+            version="$(jq -r '.version' <<<"$target")"
+            marker="$(jq -r '.marker' <<<"$target")"
+            sha="$(release_commit "$version")"
+            response="$(api POST git/refs "$(jq -nc --arg ref "refs/tags/$marker" --arg sha "$sha" '{ref: $ref, sha: $sha}')")"
+            status="$(tail -n1 <<<"$response")"
+            case "$status" in
+              201) echo "Recorded $marker at $sha" ;;
+              # A forced rerun of a version that already has a marker: keep the existing marker
+              # (it already points at the release commit) instead of force-moving it.
+              422)
+                if sed '$d' <<<"$response" | jq -e '.message | test("already exists")' >/dev/null; then
+                  echo "$marker already exists, kept as is"
+                else
+                  echo "::error::Creating $marker at $sha failed with HTTP 422: $(sed '$d' <<<"$response")"
+                  status_all=1
+                fi
+                ;;
+              *)
+                echo "::error::Creating $marker failed with HTTP $status: $(sed '$d' <<<"$response")"
+                status_all=1
+                ;;
+            esac
+          done < <(jq -c '.[]' <<<"$PASSED")
+          exit "$status_all"
