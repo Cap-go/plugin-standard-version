@@ -3,7 +3,8 @@
 // Every commit uses a fixed author, committer and date, so two fixtures built anywhere have the
 // same commit hashes.
 //
-// Usage as a CLI: node scripts/plugin-fixture.mjs <empty-or-missing-dir>
+// Usage as a CLI: node scripts/plugin-fixture.mjs <empty-or-missing-dir> [--env]
+// With --env it prints `export NAME='value'` lines for the git environment to run the CLI with.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -171,10 +172,13 @@ export function createFixture(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const target = process.argv[2]
-  if (!target) {
-    console.error('usage: node scripts/plugin-fixture.mjs <dir>')
+  if (!target || target.startsWith('--')) {
+    console.error('usage: node scripts/plugin-fixture.mjs <dir> [--env]')
     process.exit(2)
   }
-  createFixture(resolve(target))
-  console.log(resolve(target))
+  const env = createFixture(resolve(target))
+  if (process.argv.includes('--env')) {
+    for (const [name, value] of Object.entries(env))
+      console.log(`export ${name}='${value}'`)
+  }
 }
