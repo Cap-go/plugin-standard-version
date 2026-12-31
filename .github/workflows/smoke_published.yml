@@ -226,13 +226,20 @@ jobs:
             curl -sSL -X "$1" -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
               -w '\n%{http_code}' ${3:+--data "$3"} "https://api.github.com/repos/$GITHUB_REPOSITORY/$2"
           }
-          # Commit of the release tag (bump_version.yml tags vX.Y.Z), peeling annotated tags.
+          # Commit of the release tag (bump_version.yml tags vX.Y.Z; older releases may use the
+          # unprefixed X.Y.Z), peeling annotated tags. Looks up v<version> first, then <version>.
+          # Returns 1 when neither tag exists and 2 on any other API error, printing nothing: a
+          # marker must only ever point at a release commit, never at the workflow commit.
           release_commit() {
             local tag response status type sha
             for tag in "v$1" "$1"; do
               response="$(api GET "git/ref/tags/$tag")"
               status="$(tail -n1 <<<"$response")"
-              [ "$status" = 200 ] || continue
+              [ "$status" = 404 ] && continue
+              if [ "$status" != 200 ]; then
+                echo "::error::Looking up tag $tag failed with HTTP $status: $(sed '$d' <<<"$response")" >&2
+                return 2
+              fi
               type="$(sed '$d' <<<"$response" | jq -r '.object.type')"
               sha="$(sed '$d' <<<"$response" | jq -r '.object.sha')"
               while [ "$type" = tag ]; do
@@ -241,15 +248,24 @@ jobs:
                 sha="$(sed '$d' <<<"$response" | jq -r '.object.sha')"
               done
               echo "$sha"
-              return
+              return 0
             done
-            echo "$GITHUB_SHA"
+            return 1
           }
           status_all=0
           while IFS= read -r target; do
             version="$(jq -r '.version' <<<"$target")"
             marker="$(jq -r '.marker' <<<"$target")"
-            sha="$(release_commit "$version")"
+            rc=0
+            sha="$(release_commit "$version")" || rc=$?
+            if [ "$rc" = 1 ]; then
+              echo "::warning::No release tag v$version or $version found, no marker written for $marker"
+              continue
+            elif [ "$rc" != 0 ] || [ -z "$sha" ] || [ "$sha" = null ]; then
+              echo "::error::Could not resolve the release commit of $version, no marker written for $marker"
+              status_all=1
+              continue
+            fi
             response="$(api POST git/refs "$(jq -nc --arg ref "refs/tags/$marker" --arg sha "$sha" '{ref: $ref, sha: $sha}')")"
             status="$(tail -n1 <<<"$response")"
             case "$status" in
