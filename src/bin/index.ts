@@ -170,11 +170,17 @@ async function runPreBumpHooks(config: any) {
  * jump to the Capacitor major when it is below, and turn a breaking-change major bump into a minor.
  */
 async function alignMajorWithCapacitor(config: any) {
+  // No package.json: commit-and-tag-version falls back to the latest git tag; keep that path unchanged.
+  if (!existsSync('./package.json'))
+    return
+  if (capacitorMajor(JSON.parse(readFileSync('./package.json', 'utf8'))) === null)
+    return
+  await runPreBumpHooks(config)
+  // Hooks may edit package.json: read it again so the check sees what commit-and-tag-version will read.
   const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
   const cap = capacitorMajor(pkg)
   if (cap === null)
     return
-  await runPreBumpHooks(config)
   const decision = await decideRelease({
     currentVersion: pkg.version,
     capacitorMajor: cap,

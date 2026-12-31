@@ -105,6 +105,14 @@ export async function decideRelease(input: ReleaseDecisionInput): Promise<Releas
         + `set package.json to ${explicit} first.`,
       )
     }
+    // The effective version (e.g. skip.bump + --prerelease turns 9.0.2 into 9.0.2-alpha.0) must still match the files.
+    const effective = await predictVersion(explicit)
+    if (effective !== null && effective !== currentVersion) {
+      throw new Error(
+        `This release would be tagged ${effective} while package.json stays ${currentVersion} (--first-release or skip.bump): `
+        + `set package.json to ${effective} first.`,
+      )
+    }
     return { releaseAs: explicit }
   }
 

@@ -198,7 +198,7 @@ async function main() {
     currentVersion: '9.0.0',
     capacitorMajor: 9,
     noFileBump: true,
-    predictVersion: never,
+    predictVersion: async () => '9.0.0',
   }), { releaseAs: undefined })
 
   await assert.rejects(decideRelease({
@@ -213,8 +213,16 @@ async function main() {
     capacitorMajor: 9,
     noFileBump: true,
     releaseAs: '9.0.2',
-    predictVersion: never,
+    predictVersion: async () => '9.0.2',
   }), { releaseAs: '9.0.2' })
+  // skip.bump + --prerelease alpha would tag 9.0.2-alpha.0 while the files stay 9.0.2.
+  await assert.rejects(decideRelease({
+    currentVersion: '9.0.2',
+    capacitorMajor: 9,
+    noFileBump: true,
+    releaseAs: '9.0.2',
+    predictVersion: async () => '9.0.2-alpha.0',
+  }), /tagged 9\.0\.2-alpha\.0 while package.json stays 9\.0\.2/)
   // Keywords are case-insensitive, as in commit-and-tag-version.
   assert.deepEqual(await decideRelease({
     currentVersion: '9.0.2',
