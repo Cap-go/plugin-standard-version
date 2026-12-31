@@ -3,7 +3,11 @@ import { readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import standardVersion from 'commit-and-tag-version'
 import command from 'commit-and-tag-version/command.js'
+import defaults from 'commit-and-tag-version/defaults.js'
+import bump from 'commit-and-tag-version/lib/lifecycles/bump.js'
+import runLifecycleScript from 'commit-and-tag-version/lib/run-lifecycle-script.js'
 import merge from 'merge-deep'
+import { capacitorMajor, decideRelease, semverMajor } from './capacitor-major'
 import * as versionUpdater from './version-updater'
 
 async function findByExtension(dir: string, ext: string): Promise<string[]> {
@@ -141,6 +145,62 @@ const baseConfig = {
   ],
 }
 
+/**
+ * Runs the `prerelease` and `prebump` hooks once, in commit-and-tag-version's order, before the major check,
+ * so a version printed by `prebump` is checked like an explicit `--release-as`. They are then removed from
+ * the config so commit-and-tag-version does not run them again after the check.
+ */
+async function runPreBumpHooks(config: any) {
+  const scripts = config.scripts
+  if (config.skip?.bump || !scripts || (!scripts.prerelease && !scripts.prebump))
+    return
+  await runLifecycleScript(config, 'prerelease')
+  const stdout = await runLifecycleScript(config, 'prebump')
+  const printed = typeof stdout === 'string'
+    ? stdout.trim().replace(/['"]+/g, '')
+    : ''
+  if (semverMajor(printed) !== null)
+    config.releaseAs = printed
+  const { prerelease: _prerelease, prebump: _prebump, ...rest } = scripts
+  config.scripts = rest
+}
+
+/**
+ * A Capgo plugin major always equals its @capacitor/core major: fail when it is above,
+ * jump to the Capacitor major when it is below, and turn a breaking-change major bump into a minor.
+ */
+async function alignMajorWithCapacitor(config: any) {
+  // No package.json: commit-and-tag-version falls back to the latest git tag; keep that path unchanged.
+  if (!existsSync('./package.json'))
+    return
+  if (capacitorMajor(JSON.parse(readFileSync('./package.json', 'utf8'))) === null)
+    return
+  await runPreBumpHooks(config)
+  // Hooks may edit package.json: read it again so the check sees what commit-and-tag-version will read.
+  const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
+  const cap = capacitorMajor(pkg)
+  if (cap === null)
+    return
+  const decision = await decideRelease({
+    currentVersion: pkg.version,
+    capacitorMajor: cap,
+    releaseAs: config.releaseAs,
+    noFileBump: Boolean(config.firstRelease || config.skip?.bump),
+    // Dry run of commit-and-tag-version's own bump step: same preset, tags and prerelease handling, no writes, no hooks.
+    predictVersion: releaseAs => bump({
+      ...defaults,
+      ...config,
+      releaseAs,
+      dryRun: true,
+      silent: true,
+      scripts: {},
+    }, pkg.version),
+  })
+  if (decision.warning)
+    console.warn(`[capacitor-plugin-standard-version] ${decision.warning}`)
+  config.releaseAs = decision.releaseAs
+}
+
 async function run() {
   try {
     // merge base config with user config
@@ -152,6 +212,7 @@ async function run() {
     }
     baseConfig.bumpFiles.unshift(...nativeFiles.map(filename => ({ filename, updater: versionUpdater })) as any[])
     const finalConfig = merge(command.argv, baseConfig)
+    await alignMajorWithCapacitor(finalConfig)
     await standardVersion(finalConfig)
   }
   catch (error) {
