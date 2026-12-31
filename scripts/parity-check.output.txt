@@ -1,0 +1,77 @@
+baseline: @capgo/capacitor-plugin-standard-version@3.0.4 (npm registry)
+local:    capgo-capacitor-plugin-standard-version-3.0.4.tgz (npm pack of 7f09db8, dist built with tsdown)
+node v26.15.0, npm 11.21.3, git 2.56.1
+
+=================== case: release (args: none) ===================
+exit codes: baseline=0 local=0
+version:    1.1.0
+tag target: tag 1.1.0 -> 6db0d6462bc93fd3f70d74992040fe73d630fd7c
+--- files compared: CHANGELOG.md SmokePlugin.java SmokePlugin.swift exit-code.txt git-log.txt git-status.txt git-tag-object.txt git-tag-target.txt git-tags.txt package-lock.json package.json stderr.txt stdout.txt 
+RAW diff: identical
+NORMALIZED diff: identical
+--- local stdout:
+  | ✔ bumping version in android/src/main/java/app/capgo/smoke/SmokePlugin.java from 1.0.0 to 1.1.0
+  | ✔ bumping version in ios/Sources/SmokePlugin/SmokePlugin.swift from 1.0.0 to 1.1.0
+  | ✔ bumping version in ./package.json from 1.0.0 to 1.1.0
+  | ✔ bumping version in ./package-lock.json from 1.0.0 to 1.1.0
+  | ✔ created CHANGELOG.md
+  | ✔ outputting changes to CHANGELOG.md
+  | ✔ committing ./package-lock.json and ./package.json and ios/Sources/SmokePlugin/SmokePlugin.swift and android/src/main/java/app/capgo/smoke/SmokePlugin.java and CHANGELOG.md
+  | ✔ tagging release 1.1.0
+  | ℹ Run `git push --follow-tags origin main` to publish
+--- local stderr (0 lines)
+--- local git log (newest first):
+  6db0d64 chore(release): 1.1.0
+  00297c1 fix: handle empty value
+  b1eabf5 feat: add echo method
+  c4f7f82 chore: initial plugin
+
+=================== case: prerelease-alpha (args: --prerelease alpha) ===================
+exit codes: baseline=0 local=0
+version:    1.1.0-alpha.0
+tag target: tag 1.1.0-alpha.0 -> dbd638c59ce81d29461cd607faf6481151f9e748
+--- files compared: CHANGELOG.md SmokePlugin.java SmokePlugin.swift exit-code.txt git-log.txt git-status.txt git-tag-object.txt git-tag-target.txt git-tags.txt package-lock.json package.json stderr.txt stdout.txt 
+RAW diff: identical
+NORMALIZED diff: identical
+--- local stdout:
+  | ✔ bumping version in android/src/main/java/app/capgo/smoke/SmokePlugin.java from 1.0.0 to 1.1.0-alpha.0
+  | ✔ bumping version in ios/Sources/SmokePlugin/SmokePlugin.swift from 1.0.0 to 1.1.0-alpha.0
+  | ✔ bumping version in ./package.json from 1.0.0 to 1.1.0-alpha.0
+  | ✔ bumping version in ./package-lock.json from 1.0.0 to 1.1.0-alpha.0
+  | ✔ created CHANGELOG.md
+  | ✔ outputting changes to CHANGELOG.md
+  | ✔ committing ./package-lock.json and ./package.json and ios/Sources/SmokePlugin/SmokePlugin.swift and android/src/main/java/app/capgo/smoke/SmokePlugin.java and CHANGELOG.md
+  | ✔ tagging release 1.1.0-alpha.0
+  | ℹ Run `git push --follow-tags origin main` to publish
+--- local stderr (0 lines)
+--- local git log (newest first):
+  dbd638c chore(release): 1.1.0-alpha.0
+  00297c1 fix: handle empty value
+  b1eabf5 feat: add echo method
+  c4f7f82 chore: initial plugin
+
+=================== case: release-as-major (args: --release-as major) ===================
+exit codes: baseline=0 local=0
+version:    2.0.0
+tag target: tag 2.0.0 -> 7b117354da4506d2d70eba38eb1467cb6a17bf8c
+--- files compared: CHANGELOG.md SmokePlugin.java SmokePlugin.swift exit-code.txt git-log.txt git-status.txt git-tag-object.txt git-tag-target.txt git-tags.txt package-lock.json package.json stderr.txt stdout.txt 
+RAW diff: identical
+NORMALIZED diff: identical
+--- local stdout:
+  | ✔ bumping version in android/src/main/java/app/capgo/smoke/SmokePlugin.java from 1.0.0 to 2.0.0
+  | ✔ bumping version in ios/Sources/SmokePlugin/SmokePlugin.swift from 1.0.0 to 2.0.0
+  | ✔ bumping version in ./package.json from 1.0.0 to 2.0.0
+  | ✔ bumping version in ./package-lock.json from 1.0.0 to 2.0.0
+  | ✔ created CHANGELOG.md
+  | ✔ outputting changes to CHANGELOG.md
+  | ✔ committing ./package-lock.json and ./package.json and ios/Sources/SmokePlugin/SmokePlugin.swift and android/src/main/java/app/capgo/smoke/SmokePlugin.java and CHANGELOG.md
+  | ✔ tagging release 2.0.0
+  | ℹ Run `git push --follow-tags origin main` to publish
+--- local stderr (0 lines)
+--- local git log (newest first):
+  7b11735 chore(release): 2.0.0
+  00297c1 fix: handle empty value
+  b1eabf5 feat: add echo method
+  c4f7f82 chore: initial plugin
+
+PARITY OK: baseline and local build produced identical output in every case

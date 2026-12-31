@@ -26,13 +26,16 @@
   "bin": {
     "capacitor-plugin-standard-version": "dist/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "set NODE_ENV=development&& npx webpack --config webpack.config.js",
+    "dev": "tsdown --watch",
     "no-debug": "node dist/index.js",
-    "build": "set NODE_ENV=production&& npx webpack --config webpack.config.js",
+    "build": "tsdown",
     "pack": "pkg",
     "lint": "eslint . --fix",
     "prepare": "husky"
@@ -51,12 +54,9 @@
     "husky": "^9.1.7",
     "nodemon": "^3.1.10",
     "pkg": "^5.8.1",
-    "ts-loader": "^9.5.4",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.9.3",
-    "webpack": "^5.102.1",
-    "webpack-cli": "^8.0.0",
-    "webpack-node-externals": "^3.0.0"
+    "tsdown": "^0.23.13",
+    "typescript": "^5.9.3"
   }
 }
