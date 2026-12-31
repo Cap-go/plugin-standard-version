@@ -1,5 +1,5 @@
-baseline: @capgo/capacitor-plugin-standard-version@3.0.3 (npm registry)
-local:    capgo-capacitor-plugin-standard-version-3.0.4.tgz (npm pack of f78f469, dist built with tsdown)
+baseline: @capgo/capacitor-plugin-standard-version@3.0.4 (npm registry)
+local:    capgo-capacitor-plugin-standard-version-3.0.4.tgz (npm pack of 7f09db8, dist built with tsdown)
 node v26.15.0, npm 11.21.3, git 2.56.1
 
 =================== case: release (args: none) ===================

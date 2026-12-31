@@ -3,7 +3,8 @@
 # fixture repositories and diffs everything they produce.
 #
 # Usage: scripts/parity-check.sh [baseline-spec]
-#   baseline-spec  package to compare against (default @capgo/capacitor-plugin-standard-version@3.0.3)
+#   baseline-spec  package to compare against (default: the npm `latest` of
+#                  @capgo/capacitor-plugin-standard-version, resolved when the script runs)
 #
 # The local side is `npm pack` of the current checkout, so run `bun run build` first.
 # Both sides get the same fixture (scripts/plugin-fixture.mjs: fixed authors and dates, so the
@@ -20,7 +21,8 @@
 #   - The fixture's absolute temp path -> "<FIXTURE>" in stdout and stderr: each run has its own dir.
 set -euo pipefail
 
-BASELINE="${1:-@capgo/capacitor-plugin-standard-version@3.0.3}"
+PACKAGE='@capgo/capacitor-plugin-standard-version'
+BASELINE="${1:-$PACKAGE@$(npm view "$PACKAGE" version)}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cpsv-parity-XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
